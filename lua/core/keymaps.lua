@@ -11,13 +11,8 @@ keymap.set("n", "<leader>q!", "<Cmd>q!<CR>", { desc = "Forzar salida", silent = 
 keymap.set("n", "<C-s>", "<Cmd>w<CR>", { desc = "Guardar", silent = true })
 keymap.set("i", "<C-s>", "<Cmd>w<CR>", { desc = "Guardar y permanecer en insert", silent = true })
 
--- Aceptar sugerencia de Copilot (Tab queda libre para blink.cmp)
-keymap.set("i", "<C-j>", 'copilot#Accept("\\<CR>")', {
-  expr = true,
-  silent = true,
-  replace_keycodes = false,
-  desc = "Aceptar sugerencia Copilot",
-})
+-- Las sugerencias inline de minuet y sus atajos se configuran en
+-- lua/plugins/minuet.lua.
 
 -- Toggle mini.pairs (desactivar paréntesis automático)
 local pairs_enabled = true

@@ -52,7 +52,8 @@ Al abrir Neovim, lazy.nvim instala lo que falte. Los parsers de Treesitter que n
 │   └── plugins/
 │       ├── init.lua            # Índice de la división de plugins
 │       ├── ui.lua              # Tema, barras, explorador, símbolos
-│       ├── editor.lua          # Pares, autotag, folds, comentarios, Copilot, Telescope
+│       ├── editor.lua          # Pares, autotag, folds, comentarios, Telescope
+│       ├── minuet.lua          # Ghost text inline con OpenCode Go
 │       ├── lsp.lua             # Mason, nvim-lspconfig, blink.cmp
 │       ├── treesitter.lua      # Parsers, highlight, indent, textobjects
 │       ├── mini-surround.lua   # Surrounds custom de Blade/Laravel
@@ -252,12 +253,27 @@ Ejemplo: `app/Models/User.php` con `"App\\": "app/"` → `namespace App\Models;`
 | `nvim-ts-autotag` | Cierre/renombrado de etiquetas | Por filetype |
 | `nvim-ufo` | Folds con Treesitter | `VeryLazy` |
 | `Comment.nvim` | Comentarios | Teclas `gc` / `gbc` |
-| `copilot.vim` | GitHub Copilot | `InsertEnter` |
 | `vim-easy-align` | Alineación | Inmediata |
 | `leap.nvim` | Salto rápido | Inmediata |
 | `vim-be-good` | Minijuegos | Comando `:VimBeGood` |
 | `vim-slint` | Soporte Slint | Filetype `slint` |
 | `telescope.nvim` | Buscador fuzzy | Comando / teclas |
+
+### `lua/plugins/minuet.lua`
+
+| Plugin | Propósito | Carga |
+|---|---|---|
+| `minuet-ai.nvim` | Sugerencias inline (ghost text) con OpenCode Go | Inmediata |
+
+Minuet se carga al inicio a propósito: registra un autocmd de `FileType` y, si se cargara con `InsertEnter`, el buffer ya abierto no activaría el auto-trigger.
+
+Usa la sesión de OpenCode Go que ya está autenticada en `~/.local/share/opencode/auth.json` (proveedor `opencode-go`). Si prefieres una variable de entorno, define `OPENCODE_GO_API_KEY` y tendrá prioridad:
+
+```bash
+export OPENCODE_GO_API_KEY="oc_sk_..."
+```
+
+No hace falta copiar la clave al repositorio ni al archivo de Lua.
 
 ### `lua/plugins/lsp.lua`
 
@@ -302,14 +318,21 @@ vim.lsp.config("*", {
 
 Los atajos LSP son buffer-local y se crean en `LspAttach`, así que solo existen donde hay un cliente activo.
 
-### blink.cmp y Copilot
+### blink.cmp y minuet
 
-- **Fuentes**: LSP, snippets y buffer.
+- **Fuentes de blink**: LSP, snippets y buffer.
 - **Snippets**: `vim.snippet` (preset `default`). No se usa LuaSnip.
-- **Tab / Shift-Tab**: navegar opciones.
-- **Enter**: aceptar opción.
-- **Ctrl-J**: aceptar sugerencia de Copilot.
-- Copilot no mapea Tab (`vim.g.copilot_no_tab_map = true`), por lo que no compite con blink.cmp.
+- **Tab / Shift-Tab**: navegar opciones del menú de blink.
+- **Enter**: aceptar opción del menú de blink.
+- **Ctrl-J**: aceptar la sugerencia inline completa de minuet.
+- **Alt-l / Alt-w**: aceptar una línea / una palabra de la sugerencia.
+- **Alt-z**: aceptar N líneas (pide el número).
+- **Alt-, / Alt-.**: rotar a la sugerencia anterior / siguiente; si no hay ninguna, pide una.
+- **Alt-e**: descartar la sugerencia.
+- Minuet usa OpenCode Go (`https://opencode.ai/inference/go/openai/v1/chat/completions`) con el modelo `deepseek-v4.1-flash`, y añade la cabecera `x-opencode-session` que exige el servicio.
+- Es un endpoint de chat (no FIM), así que la latencia puede ser algo mayor; `max_tokens` está en 128 para limitar la respuesta.
+- No se agrega como fuente de blink: así el ghost text no compite con el menú del autocompletado.
+- Las sugerencias se activan automáticamente en los filetypes de `lua/plugins/minuet.lua`; en otros buffers se pueden pedir manualmente con `Alt-.`.
 
 ---
 
@@ -325,7 +348,7 @@ Mediciones con `nvim --headless --startuptime`:
 
 Cambios principales:
 
-- **Lazy-loading**: Telescope, nvim-tree, Copilot, Mason/LSP, blink, `nvim-be-good`, Slint y textobjects se cargan solo cuando se necesitan.
+- **Lazy-loading**: Telescope, nvim-tree, Mason/LSP, blink, `nvim-be-good`, Slint y textobjects se cargan solo cuando se necesitan. Minuet se carga al inicio porque necesita registrar su autocmd de `FileType` antes de abrir el buffer.
 - **LuaSnip eliminado**: blink usa `vim.snippet`; se ahorran ~38 ms y una dependencia.
 - **Folds sin autocmd costoso**: se eliminó `openAllFolds()` en cada `BufEnter`/`FileType`; ahora se usa `foldlevelstart = 99`.
 - **Formateo filtrado**: no se llama a `vim.lsp.buf.format` si no hay cliente con soporte de formato.
@@ -356,7 +379,12 @@ Dentro de Neovim: `:Lazy profile`.
 | `<C-s>` (normal/insert) | Guardar sin salir de insert |
 | `<Leader>tp` | Activar/desactivar mini.pairs |
 | `<Leader>e` | Toggle NvimTree |
-| `<C-j>` (insert) | Aceptar sugerencia Copilot |
+| `<C-j>` (insert) | Aceptar sugerencia inline de minuet |
+| `<A-l>` (insert) | Aceptar una línea de la sugerencia |
+| `<A-w>` (insert) | Aceptar una palabra de la sugerencia |
+| `<A-z>` (insert) | Aceptar N líneas de la sugerencia |
+| `<A-,>` / `<A-.>` (insert) | Sugerencia anterior / siguiente o pedir una |
+| `<A-e>` (insert) | Descartar sugerencia |
 
 ### Telescope
 
